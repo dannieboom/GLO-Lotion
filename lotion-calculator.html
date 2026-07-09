@@ -158,8 +158,13 @@
     padding: 12px 16px;
   }
 
-  thead th:nth-child(2),
-  thead th:nth-child(3) {
+  thead th.check-col {
+    width: 70px;
+    text-align: center;
+  }
+
+  thead th:nth-child(3),
+  thead th:nth-child(4) {
     text-align: right;
   }
 
@@ -169,13 +174,34 @@
     font-size: 1rem;
   }
 
-  tbody td:nth-child(2),
-  tbody td:nth-child(3) {
+  tbody td.check-col {
+    text-align: center;
+  }
+
+  tbody td:nth-child(3),
+  tbody td:nth-child(4) {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
 
-  tbody td:nth-child(3) {
+  tbody input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--sage);
+    cursor: pointer;
+  }
+
+  tbody tr.checked td {
+    color: #aba48f;
+    text-decoration: line-through;
+    background: #f1ece1;
+  }
+
+  tbody tr.checked td.check-col {
+    text-decoration: none;
+  }
+
+  tbody td:nth-child(4) {
     font-weight: 600;
     color: var(--clay);
   }
@@ -192,8 +218,8 @@
     font-size: 0.9rem;
   }
 
-  tfoot td:nth-child(2),
-  tfoot td:nth-child(3) {
+  tfoot td:nth-child(3),
+  tfoot td:nth-child(4) {
     text-align: right;
     color: var(--sage-dark);
   }
@@ -242,6 +268,7 @@
   <table>
     <thead>
       <tr>
+        <th class="check-col">Added</th>
         <th>Ingredient</th>
         <th>%</th>
         <th>Grams</th>
@@ -250,6 +277,7 @@
     <tbody id="ingredientBody"></tbody>
     <tfoot>
       <tr>
+        <td></td>
         <td>Total</td>
         <td id="totalPercent"></td>
         <td id="totalGramsFoot"></td>
@@ -264,10 +292,10 @@
 
   const ingredients = [
     { name: "Water", percent: 72.0 },
-    { name: "Almond Oil", percent: 4.5 },
     { name: "BTMS-50", percent: 5.0 },
     { name: "Shea Butter", percent: 5.0 },
     { name: "Stearic Acid", percent: 4.5 },
+    { name: "Almond Oil", percent: 4.5 },
     { name: "Coconut Oil", percent: 4.5 },
     { name: "Avocado Oil", percent: 3.0 },
     { name: "Optiphen", percent: 1.0 },
@@ -286,6 +314,7 @@
   const totalPercentEl = document.getElementById('totalPercent');
 
   const CONTAINER_SIZE_OZ = 32;
+  const checkedItems = new Set();
 
   function formatGrams(g) {
     return g.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -303,21 +332,45 @@
     }
   }
 
+  function toggleChecked(name, isChecked) {
+    if (isChecked) {
+      checkedItems.add(name);
+    } else {
+      checkedItems.delete(name);
+    }
+    render();
+  }
+
   function render() {
     const qty = parseFloat(quantityInput.value) || 0;
     const oz = unitModeSelect.value === 'containers' ? qty * CONTAINER_SIZE_OZ : qty;
     const totalGrams = oz * GRAMS_PER_OZ;
 
+    // Unchecked ingredients keep their recipe order; checked ones sink to the bottom.
+    const sorted = [...ingredients].sort((a, b) => {
+      const aChecked = checkedItems.has(a.name);
+      const bChecked = checkedItems.has(b.name);
+      if (aChecked === bChecked) return 0;
+      return aChecked ? 1 : -1;
+    });
+
     body.innerHTML = '';
-    ingredients.forEach(ing => {
+    sorted.forEach(ing => {
       const grams = totalGrams * (ing.percent / 100);
+      const isChecked = checkedItems.has(ing.name);
       const row = document.createElement('tr');
+      if (isChecked) row.classList.add('checked');
+      const safeId = 'chk_' + ing.name.replace(/[^a-zA-Z0-9]/g, '_');
       row.innerHTML = `
+        <td class="check-col"><input type="checkbox" id="${safeId}" ${isChecked ? 'checked' : ''}></td>
         <td>${ing.name}</td>
         <td>${ing.percent}%</td>
         <td>${formatGrams(grams)} g</td>
       `;
       body.appendChild(row);
+      row.querySelector('input[type="checkbox"]').addEventListener('change', (e) => {
+        toggleChecked(ing.name, e.target.checked);
+      });
     });
 
     totalGramsEl.textContent = `${formatGrams(totalGrams)} g`;
